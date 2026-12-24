@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libro de visitas</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+  input, textarea, button { font: inherit; width: 100%; box-sizing: border-box; padding: .6rem; margin-bottom: .6rem; }
+  li { margin-bottom: .6rem; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Libro de visitas 🎉</h1>
+<form id="form">
+  <input id="name" placeholder="Tu nombre" maxlength="50" required>
+  <textarea id="message" placeholder="Tu mensaje" maxlength="200" required></textarea>
+  <button>Enviar</button>
+</form>
+<p id="status">Cargando…</p>
+<ul id="list"></ul>
+<script>
+  const URL_API = "https://uymnoupslekumeymryco.supabase.co/rest/v1/messages";
+  const KEY = "sb_publishable_ZdJPkIa-c01P_Ws6botO8w_F4iQiZMh";
+  const $ = id => document.getElementById(id);
+
+  async function load() {
+    try {
+      const res = await fetch(URL_API + "?select=name,message&order=created_at.desc&limit=50", { headers: { apikey: KEY } });
+      if (!res.ok) throw new Error(res.status);
+      const rows = await res.json();
+      $("list").replaceChildren(...rows.map(r => {
+        const li = document.createElement("li");
+        li.textContent = r.name + ": " + r.message;
+        return li;
+      }));
+      $("status").textContent = rows.length ? "" : "Todavía no hay mensajes.";
+    } catch (e) {
+      $("status").textContent = "No se pudieron cargar los mensajes.";
+    }
+  }
+
+  $("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const button = e.target.querySelector("button");
+    button.disabled = true;
+    try {
+      const res = await fetch(URL_API, {
+        method: "POST",
+        headers: { apikey: KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: $("name").value, message: $("message").value })
+      });
+      if (!res.ok) throw new Error(res.status);
+      $("message").value = "";
+      await load();
+    } catch (err) {
+      $("status").textContent = "No se pudo enviar. Inténtalo otra vez.";
+    }
+    button.disabled = false;
+  });
+
+  load();
+</script>
+</body>
+</html>
