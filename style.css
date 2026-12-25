@@ -1,0 +1,7 @@
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+input, textarea, button { font: inherit; width: 100%; box-sizing: border-box; padding: .6rem; margin-bottom: .6rem; }
+li { margin-bottom: .6rem; overflow-wrap: anywhere; }
+.emojis { display: flex; gap: .4rem; }
+li button, .emojis button { width: auto; padding: .3rem .6rem; }
+li small { display: block; opacity: .7; }
