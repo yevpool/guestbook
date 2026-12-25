@@ -9,6 +9,9 @@
   body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
   input, textarea, button { font: inherit; width: 100%; box-sizing: border-box; padding: .6rem; margin-bottom: .6rem; }
   li { margin-bottom: .6rem; overflow-wrap: anywhere; }
+  .emojis { display: flex; gap: .4rem; }
+  li button, .emojis button { width: auto; padding: .3rem .6rem; }
+  li small { display: block; opacity: .7; }
 </style>
 </head>
 <body>
@@ -16,7 +19,8 @@
 <form id="form">
   <input id="name" placeholder="Tu nombre" maxlength="50" required>
   <textarea id="message" placeholder="Tu mensaje" maxlength="200" required></textarea>
-  <button>Enviar</button>
+  <div class="emojis" id="emojis"></div>
+  <button id="send">Enviar</button>
 </form>
 <p id="status">Cargando…</p>
 <ul id="list"></ul>
@@ -25,14 +29,54 @@
   const KEY = "sb_publishable_ZdJPkIa-c01P_Ws6botO8w_F4iQiZMh";
   const $ = id => document.getElementById(id);
 
+  function liked(id) {
+    try { return localStorage.getItem("like-" + id) === "1"; } catch (e) { return false; }
+  }
+
+  async function sendLike(id, button) {
+    button.disabled = true;
+    try {
+      const res = await fetch(URL_API.replace("/messages", "/rpc/like_message"), {
+        method: "POST",
+        headers: { apikey: KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ msg_id: id })
+      });
+      if (!res.ok) throw new Error(res.status);
+      try { localStorage.setItem("like-" + id, "1"); } catch (e) {}
+      await load();
+    } catch (e) {
+      button.disabled = false;
+    }
+  }
+
+  for (const emoji of ["😀", "🎉", "❤️", "👏", "🎄"]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = emoji;
+    b.addEventListener("click", () => {
+      const box = $("message");
+      if (box.value.length + emoji.length <= 200) box.value += emoji;
+      box.focus();
+    });
+    $("emojis").append(b);
+  }
+
   async function load() {
     try {
-      const res = await fetch(URL_API + "?select=name,message&order=created_at.desc&limit=50", { headers: { apikey: KEY } });
+      const res = await fetch(URL_API + "?select=id,name,message,created_at,likes&order=created_at.desc&limit=50", { headers: { apikey: KEY } });
       if (!res.ok) throw new Error(res.status);
       const rows = await res.json();
       $("list").replaceChildren(...rows.map(r => {
         const li = document.createElement("li");
         li.textContent = r.name + ": " + r.message;
+        const date = document.createElement("small");
+        date.textContent = new Date(r.created_at).toLocaleString("es-PE", { dateStyle: "medium", timeStyle: "short" });
+        const like = document.createElement("button");
+        like.type = "button";
+        like.textContent = "❤️ " + r.likes;
+        like.disabled = liked(r.id);
+        like.addEventListener("click", () => sendLike(r.id, like));
+        li.append(date, like);
         return li;
       }));
       $("status").textContent = rows.length ? "" : "Todavía no hay mensajes.";
@@ -43,7 +87,7 @@
 
   $("form").addEventListener("submit", async e => {
     e.preventDefault();
-    const button = e.target.querySelector("button");
+    const button = $("send");
     button.disabled = true;
     try {
       const res = await fetch(URL_API, {
