@@ -1,5 +1,7 @@
-const URL_API = "https://uymnoupslekumeymryco.supabase.co/rest/v1/messages";
-const KEY = "sb_publishable_ZdJPkIa-c01P_Ws6botO8w_F4iQiZMh";
+const sb = supabase.createClient(
+  "https://uymnoupslekumeymryco.supabase.co",
+  "sb_publishable_ZdJPkIa-c01P_Ws6botO8w_F4iQiZMh"
+);
 const $ = id => document.getElementById(id);
 
 function liked(id) {
@@ -9,12 +11,8 @@ function liked(id) {
 async function sendLike(id, button) {
   button.disabled = true;
   try {
-    const res = await fetch(URL_API.replace("/messages", "/rpc/like_message"), {
-      method: "POST",
-      headers: { apikey: KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ msg_id: id })
-    });
-    if (!res.ok) throw new Error(res.status);
+    const { error } = await sb.rpc("like_message", { msg_id: id });
+    if (error) throw error;
     try { localStorage.setItem("like-" + id, "1"); } catch (e) {}
     await load();
   } catch (e) {
@@ -36,9 +34,11 @@ for (const emoji of ["😀", "🎉", "❤️", "👏", "🎄"]) {
 
 async function load() {
   try {
-    const res = await fetch(URL_API + "?select=id,name,message,created_at,likes&order=created_at.desc&limit=50", { headers: { apikey: KEY } });
-    if (!res.ok) throw new Error(res.status);
-    const rows = await res.json();
+    const { data: rows, error } = await sb.from("messages")
+      .select("id,name,message,created_at,likes")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw error;
     $("list").replaceChildren(...rows.map(r => {
       const li = document.createElement("li");
       li.textContent = r.name + ": " + r.message;
@@ -63,18 +63,35 @@ $("form").addEventListener("submit", async e => {
   const button = $("send");
   button.disabled = true;
   try {
-    const res = await fetch(URL_API, {
-      method: "POST",
-      headers: { apikey: KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ name: $("name").value, message: $("message").value })
-    });
-    if (!res.ok) throw new Error(res.status);
+    const { error } = await sb.from("messages")
+      .insert({ name: $("name").value, message: $("message").value });
+    if (error) throw error;
     $("message").value = "";
     await load();
   } catch (err) {
     $("status").textContent = "No se pudo enviar. Inténtalo otra vez.";
   }
   button.disabled = false;
+});
+
+$("login").addEventListener("submit", async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithOtp({
+    email: $("email").value,
+    options: { emailRedirectTo: window.location.origin }
+  });
+  $("authStatus").textContent = error
+    ? "No se pudo enviar el enlace: " + error.message
+    : "Revisa tu correo y abre el enlace.";
+});
+
+$("logout").addEventListener("click", () => sb.auth.signOut());
+
+sb.auth.onAuthStateChange((_event, session) => {
+  $("login").hidden = !!session;
+  $("user").hidden = !session;
+  $("who").textContent = session ? "Conectado: " + session.user.email : "";
+  if (session) $("authStatus").textContent = "";
 });
 
 load();

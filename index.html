@@ -8,6 +8,12 @@
 </head>
 <body>
 <h1>Libro de visitas 🎉</h1>
+<form id="login">
+  <input id="email" type="email" placeholder="Tu correo" required>
+  <button>Enviarme un enlace de acceso</button>
+</form>
+<p id="user" hidden><span id="who"></span> <button type="button" id="logout">Salir</button></p>
+<p id="authStatus"></p>
 <form id="form">
   <input id="name" placeholder="Tu nombre" maxlength="50" required>
   <textarea id="message" placeholder="Tu mensaje" maxlength="200" required></textarea>
@@ -16,6 +22,7 @@
 </form>
 <p id="status">Cargando…</p>
 <ul id="list"></ul>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
