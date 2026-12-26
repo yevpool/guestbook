@@ -141,3 +141,7 @@ sb.auth.onAuthStateChange((_event, session) => {
   if (session) $("authStatus").textContent = "";
 });
 
+// Tiempo real: recarga la lista cuando cambia la tabla messages
+sb.channel("muro")
+  .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => load())
+  .subscribe();
