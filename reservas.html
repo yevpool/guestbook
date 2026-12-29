@@ -16,13 +16,26 @@
 <body>
 <h1>Cancha de tenis 🎾</h1>
 <p id="role"></p>
+<form id="login" hidden>
+  <h2>Administrador</h2>
+  <input id="user" type="email" placeholder="Usuario (correo)" autocomplete="username" required>
+  <input id="pass" type="password" placeholder="Clave" autocomplete="current-password" required>
+  <button>Ingresar</button>
+</form>
+<form id="profile" hidden>
+  <h2>Mis datos</h2>
+  <input id="aName" placeholder="Nombre" required>
+  <input id="aEmail" type="email" placeholder="Correo para avisos" required>
+  <input id="aPhone" placeholder="Celular">
+  <button>Guardar</button> <button type="button" id="logout">Salir</button>
+</form>
 <input id="name" placeholder="Nombre de quien juega" maxlength="50">
 <input id="phone" placeholder="Celular (solo números)" inputmode="numeric" maxlength="15">
 <p id="status">Cargando…</p>
 <div id="week"></div>
 <div id="list"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-  const API = "https://uymnoupslekumeymryco.supabase.co/rest/v1/rpc/";
   const KEY = "sb_publishable_ZdJPkIa-c01P_Ws6botO8w_F4iQiZMh";
   const token = new URLSearchParams(location.search).get("k");
   const $ = id => document.getElementById(id);
@@ -33,17 +46,52 @@
     return e;
   }
 
-  async function rpc(fn, body) {
-    const res = await fetch(API + fn, {
-      method: "POST",
-      headers: { apikey: KEY, "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    const text = await res.text();
-    const data = text ? JSON.parse(text) : null;
-    if (!res.ok) throw new Error(data?.message);
+  const sb = supabase.createClient("https://uymnoupslekumeymryco.supabase.co", KEY, { auth: { storageKey: "reservas-auth" } });
+  const isAdminPage = new URLSearchParams(location.search).has("admin");
+
+  async function rpc(fn, args) {
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) throw error;
     return data;
   }
+
+  async function session() {
+    const { data } = await sb.auth.getSession();
+    const logged = !!data.session;
+    const admin = logged ? await rpc("get_admin") : null;
+    $("login").hidden = !isAdminPage || logged;
+    $("profile").hidden = !admin;
+    if (admin) {
+      $("aName").value = admin.name || "";
+      $("aEmail").value = admin.notify_email || "";
+      $("aPhone").value = admin.phone || "";
+    } else if (logged) {
+      $("status").textContent = "⚠️ Esta cuenta no es administradora.";
+      await sb.auth.signOut();
+    }
+    await load();
+  }
+
+  $("login").onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await sb.auth.signInWithPassword({ email: $("user").value, password: $("pass").value });
+    if (error) { $("status").textContent = "⚠️ Usuario o clave incorrectos."; return; }
+    $("pass").value = "";
+    $("status").textContent = "Sesión iniciada.";
+    session();
+  };
+
+  $("profile").onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await rpc("save_admin", { p_name: $("aName").value, p_email: $("aEmail").value, p_phone: $("aPhone").value });
+      $("status").textContent = "✅ Datos guardados.";
+    } catch (err) {
+      $("status").textContent = "⚠️ No se pudieron guardar.";
+    }
+  };
+
+  $("logout").onclick = async () => { await sb.auth.signOut(); session(); };
 
   const dayName = day => new Date(day + "T12:00:00").toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "short" });
 
@@ -110,7 +158,7 @@
     load();
   }
 
-  load();
+  session();
   setInterval(load, 10000);
 </script>
 </body>
