@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reserva de cancha de tenis</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
+  input, button { font: inherit; padding: .5rem; }
+  input { width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
+  .day { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
+  .day button { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Cancha de tenis 🎾</h1>
+<p id="role"></p>
+<input id="name" placeholder="Nombre de quien juega" maxlength="50">
+<input id="phone" placeholder="Celular (solo números)" inputmode="numeric" maxlength="15">
+<p id="status">Cargando…</p>
+<div id="week"></div>
+<div id="list"></div>
+<script>
+  const API = "https://uymnoupslekumeymryco.supabase.co/rest/v1/rpc/";
+  const KEY = "sb_publishable_ZdJPkIa-c01P_Ws6botO8w_F4iQiZMh";
+  const token = new URLSearchParams(location.search).get("k");
+  const $ = id => document.getElementById(id);
+
+  function el(tag, text) {
+    const e = document.createElement(tag);
+    e.textContent = text;
+    return e;
+  }
+
+  async function rpc(fn, body) {
+    const res = await fetch(API + fn, {
+      method: "POST",
+      headers: { apikey: KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!res.ok) throw new Error(data?.message);
+    return data;
+  }
+
+  const dayName = day => new Date(day + "T12:00:00").toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "short" });
+
+  async function load() {
+    try {
+      const { role, slots } = await rpc("get_week", { p_token: token });
+      $("role").textContent = role ? "Perfil: " + role : "";
+      const week = [];
+      const list = [];
+      let day, grid;
+      for (const s of slots) {
+        if (s.day !== day) {
+          day = s.day;
+          grid = el("div", "");
+          grid.className = "day";
+          week.push(el("h3", dayName(day)), grid);
+        }
+        let label = s.hour + ":00";
+        if (s.taken) label += " " + (s.name || "Ocupado");
+        const b = el("button", label);
+        b.disabled = s.taken || s.past;
+        b.onclick = () => book(s);
+        grid.append(b);
+        if (role === "admin" && s.taken) {
+          const row = el("p", dayName(s.day) + " " + s.hour + ":00 · " + s.name + " · " + s.phone + " · registrado por " + s.by + " ");
+          const del = el("button", "Cancelar");
+          del.onclick = () => cancel(s.id);
+          row.append(del);
+          list.push(row);
+        }
+      }
+      $("week").replaceChildren(...week);
+      $("list").replaceChildren(...(role === "admin" ? [el("h2", "Reservas (" + list.length + ")"), ...list] : []));
+      if ($("status").textContent === "Cargando…") $("status").textContent = "Escribe tus datos y elige una hora.";
+    } catch (e) {
+      $("status").textContent = "No se pudieron cargar los horarios.";
+    }
+  }
+
+  async function book(s) {
+    const name = $("name").value.trim();
+    const phone = $("phone").value.trim();
+    if (name.length < 2 || !/^[0-9]{6,15}$/.test(phone)) {
+      $("status").textContent = "⚠️ Escribe el nombre y un celular válido.";
+      return;
+    }
+    if (!confirm("¿Reservar " + dayName(s.day) + " a las " + s.hour + ":00?")) return;
+    try {
+      await rpc("book", { p_day: s.day, p_hour: s.hour, p_name: name, p_phone: phone, p_token: token });
+      $("status").textContent = "✅ Reservado: " + dayName(s.day) + " a las " + s.hour + ":00";
+    } catch (e) {
+      $("status").textContent = "⚠️ " + (e.message || "No se pudo reservar.");
+    }
+    load();
+  }
+
+  async function cancel(id) {
+    if (!confirm("¿Cancelar esta reserva?")) return;
+    try {
+      await rpc("cancel_booking", { p_id: id, p_token: token });
+    } catch (e) {
+      $("status").textContent = "⚠️ No se pudo cancelar.";
+    }
+    load();
+  }
+
+  load();
+  setInterval(load, 10000);
+</script>
+</body>
+</html>
