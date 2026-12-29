@@ -110,15 +110,21 @@
           week.push(el("h3", dayName(day)), grid);
         }
         let label = s.hour + ":00";
-        if (s.taken) label += " " + (s.name || "Ocupado");
+        const pending = s.status === "pendiente";
+        if (s.taken) label += " " + (pending ? "⏳ " : "✅ ") + (s.name || (pending ? "Pendiente" : "Ocupado"));
         const b = el("button", label);
         b.disabled = s.taken || s.past;
         b.onclick = () => book(s);
         grid.append(b);
         if (role === "admin" && s.taken) {
-          const row = el("p", dayName(s.day) + " " + s.hour + ":00 · " + s.name + " · " + s.phone + " · registrado por " + s.by + " ");
-          const del = el("button", "Cancelar");
+          const row = el("p", dayName(s.day) + " " + s.hour + ":00 · " + s.name + " · " + s.phone + " · registrado por " + s.by + " · " + s.status + " ");
+          const del = el("button", pending ? "Rechazar" : "Cancelar");
           del.onclick = () => cancel(s.id);
+          if (pending) {
+            const ok = el("button", "Confirmar");
+            ok.onclick = () => confirmBooking(s.id);
+            row.append(ok, " ");
+          }
           row.append(del);
           list.push(row);
         }
@@ -141,7 +147,7 @@
     if (!confirm("¿Reservar " + dayName(s.day) + " a las " + s.hour + ":00?")) return;
     try {
       await rpc("book", { p_day: s.day, p_hour: s.hour, p_name: name, p_phone: phone, p_token: token });
-      $("status").textContent = "✅ Reservado: " + dayName(s.day) + " a las " + s.hour + ":00";
+      $("status").textContent = "⏳ Solicitud enviada: " + dayName(s.day) + " a las " + s.hour + ":00. Falta la confirmación del administrador.";
     } catch (e) {
       $("status").textContent = "⚠️ " + (e.message || "No se pudo reservar.");
     }
@@ -149,11 +155,21 @@
   }
 
   async function cancel(id) {
-    if (!confirm("¿Cancelar esta reserva?")) return;
+    if (!confirm("¿Eliminar esta reserva?")) return;
     try {
       await rpc("cancel_booking", { p_id: id, p_token: token });
     } catch (e) {
       $("status").textContent = "⚠️ No se pudo cancelar.";
+    }
+    load();
+  }
+
+  async function confirmBooking(id) {
+    try {
+      await rpc("confirm_booking", { p_id: id });
+      $("status").textContent = "✅ Reserva confirmada.";
+    } catch (e) {
+      $("status").textContent = "⚠️ No se pudo confirmar.";
     }
     load();
   }
