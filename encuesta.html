@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encuesta en vivo</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 30rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; width: 100%; padding: .7rem; margin-top: .8rem; }
+  progress { width: 100%; }
+</style>
+</head>
+<body>
+<h1 id="question">Cargando…</h1>
+<p id="who"></p>
+<div id="options"></div>
+<p id="status"></p>
+<script>
+  const API = "https://uymnoupslekumeymryco.supabase.co/rest/v1/rpc/";
+  const KEY = "sb_publishable_ZdJPkIa-c01P_Ws6botO8w_F4iQiZMh";
+  const token = new URLSearchParams(location.search).get("t");
+  const $ = id => document.getElementById(id);
+
+  async function rpc(name, body) {
+    const res = await fetch(API + name, {
+      method: "POST",
+      headers: { apikey: KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error(res.status);
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  async function load() {
+    try {
+      const poll = await rpc("get_poll", { p_token: token });
+      if (!poll) throw new Error("sin encuesta");
+      $("question").textContent = poll.question;
+      $("who").textContent = "Hola, " + poll.name;
+      const total = poll.options.reduce((sum, o) => sum + o.votes, 0);
+      $("options").replaceChildren(...poll.options.map(o => {
+        const box = document.createElement("div");
+        const button = document.createElement("button");
+        button.textContent = o.text + " — " + o.votes + (poll.voted === o.id ? " ✅" : "");
+        button.disabled = poll.voted !== null || poll.closed;
+        button.onclick = () => vote(o.id);
+        const bar = document.createElement("progress");
+        bar.max = total || 1;
+        bar.value = o.votes;
+        box.append(button, bar);
+        return box;
+      }));
+      $("status").textContent = poll.closed ? "Encuesta cerrada." : total + " de 4 votos";
+    } catch (e) {
+      $("question").textContent = "No se pudo abrir la encuesta";
+      $("status").textContent = "Usa tu enlace personal o recarga la página.";
+    }
+  }
+
+  async function vote(option) {
+    try {
+      await rpc("cast_vote", { p_token: token, p_option: option });
+    } catch (e) {
+      alert("No se pudo registrar el voto.");
+    }
+    load();
+  }
+
+  load();
+  setInterval(load, 3000);
+</script>
+</body>
+</html>
