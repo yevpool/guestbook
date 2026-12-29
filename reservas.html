@@ -126,6 +126,15 @@
             row.append(ok, " ");
           }
           row.append(del);
+          if (!pending) {
+            const wa = el("a", "Avisar por WhatsApp");
+            const number = s.phone.length === 9 ? "51" + s.phone : s.phone;
+            const text = "Hola " + s.name + ", tu reserva de la cancha de tenis para el " + dayName(s.day) + " a las " + s.hour + ":00 está confirmada ✅ 🎾";
+            wa.href = "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
+            wa.target = "_blank";
+            wa.rel = "noopener";
+            row.append(" ", wa);
+          }
           list.push(row);
         }
       }
