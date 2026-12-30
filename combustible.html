@@ -7,7 +7,10 @@
 <style>
   :root { color-scheme: light dark; }
   body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 0 auto; padding: 1rem; }
-  button, select { font: inherit; padding: .7rem; width: 100%; margin-bottom: .6rem; }
+  button { font: inherit; padding: .7rem; width: 100%; margin-bottom: .6rem; }
+  #districts { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+  #districts button { margin: 0; border: 2px solid #8886; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+  #districts button[aria-pressed="true"] { background: #1f6f4a; border-color: #1f6f4a; color: #fff; font-weight: 700; }
   li { padding: .6rem 0; border-bottom: 1px solid #8884; overflow-wrap: anywhere; }
   .price { font-size: 1.4rem; font-weight: 700; }
   small { display: block; opacity: .75; }
@@ -17,13 +20,12 @@
 <h1>⛽ Gasolina premium</h1>
 <p id="updated"></p>
 <button id="refresh">Actualizar precios</button>
-<select id="district">
-  <option value="">Todos los distritos</option>
-  <option>Lima (Cercado)</option>
-  <option>Breña</option>
-  <option>San Miguel</option>
-  <option>La Victoria</option>
-</select>
+<div id="districts">
+  <button type="button" aria-pressed="false">Lima (Cercado)</button>
+  <button type="button" aria-pressed="false">Breña</button>
+  <button type="button" aria-pressed="false">San Miguel</button>
+  <button type="button" aria-pressed="false">La Victoria</button>
+</div>
 <p id="status">Cargando…</p>
 <ol id="list"></ol>
 <script>
@@ -46,8 +48,8 @@
   }
 
   function draw() {
-    const d = $("district").value;
-    const shown = rows.filter(r => !d || r.district === d);
+    const picked = [...document.querySelectorAll('#districts [aria-pressed="true"]')].map(b => b.textContent);
+    const shown = rows.filter(r => !picked.length || picked.includes(r.district));
     $("list").replaceChildren(...shown.map(r => {
       const li = document.createElement("li");
       let change = "";
@@ -93,7 +95,12 @@
     $("refresh").textContent = "Actualizar precios";
   };
 
-  $("district").onchange = draw;
+  for (const b of document.querySelectorAll("#districts button")) {
+    b.onclick = () => {
+      b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
+      draw();
+    };
+  }
   load();
 </script>
 </body>
