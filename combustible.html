@@ -3,24 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gasolina premium en Lima</title>
+<title>Combustibles en Lima</title>
 <style>
   :root { color-scheme: light dark; }
   body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 0 auto; padding: 1rem; }
   button { font: inherit; padding: .7rem; width: 100%; margin-bottom: .6rem; }
-  #districts { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
-  #districts button { margin: 0; border: 2px solid #8886; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
-  #districts button[aria-pressed="true"] { background: #1f6f4a; border-color: #1f6f4a; color: #fff; font-weight: 700; }
+  .choices { margin-bottom: .8rem; display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+  .choices button { margin: 0; border: 2px solid #8886; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+  .choices button[aria-pressed="true"] { background: #1f6f4a; border-color: #1f6f4a; color: #fff; font-weight: 700; }
   li { padding: .6rem 0; border-bottom: 1px solid #8884; overflow-wrap: anywhere; }
   .price { font-size: 1.4rem; font-weight: 700; }
   small { display: block; opacity: .75; }
 </style>
 </head>
 <body>
-<h1>⛽ Gasolina premium</h1>
+<h1>⛽ Combustibles</h1>
+<div id="fuels" class="choices">
+  <button type="button" data-table="fuel_prices" aria-pressed="true">Gasolina premium</button>
+  <button type="button" data-table="glp_prices" aria-pressed="false">GLP automotor</button>
+</div>
 <p id="updated"></p>
 <button id="refresh">Actualizar precios</button>
-<div id="districts">
+<div id="districts" class="choices">
   <button type="button" aria-pressed="false">Lima (Cercado)</button>
   <button type="button" aria-pressed="false">Breña</button>
   <button type="button" aria-pressed="false">San Miguel</button>
@@ -33,6 +37,7 @@
   const KEY = "sb_publishable_ZdJPkIa-c01P_Ws6botO8w_F4iQiZMh";
   const $ = id => document.getElementById(id);
   let rows = [];
+  let table = "fuel_prices";
 
   function el(tag, text, className) {
     const e = document.createElement(tag);
@@ -69,7 +74,9 @@
 
   async function load() {
     try {
-      const [prices, meta] = await Promise.all([get("fuel_prices?select=*&order=price"), get("fuel_meta?select=updated_at")]);
+      const asked = table;
+      const [prices, meta] = await Promise.all([get(table + "?select=*&order=price"), get("fuel_meta?select=updated_at")]);
+      if (asked !== table) return;
       rows = prices;
       $("updated").textContent = meta[0] ? "Última actualización: " + new Date(meta[0].updated_at).toLocaleString("es-PE") : "";
       draw();
@@ -95,6 +102,16 @@
     $("refresh").textContent = "Actualizar precios";
   };
 
+  for (const b of document.querySelectorAll("#fuels button")) {
+    b.onclick = () => {
+      table = b.dataset.table;
+      for (const other of document.querySelectorAll("#fuels button")) other.setAttribute("aria-pressed", other === b);
+      rows = [];
+      $("list").replaceChildren();
+      $("status").textContent = "Cargando…";
+      load();
+    };
+  }
   for (const b of document.querySelectorAll("#districts button")) {
     b.onclick = () => {
       b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
