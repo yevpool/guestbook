@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gasolina premium en Lima</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 0 auto; padding: 1rem; }
+  button, select { font: inherit; padding: .7rem; width: 100%; margin-bottom: .6rem; }
+  li { padding: .6rem 0; border-bottom: 1px solid #8884; overflow-wrap: anywhere; }
+  .price { font-size: 1.4rem; font-weight: 700; }
+  small { display: block; opacity: .75; }
+</style>
+</head>
+<body>
+<h1>⛽ Gasolina premium</h1>
+<p id="updated"></p>
+<button id="refresh">Actualizar precios</button>
+<select id="district">
+  <option value="">Todos los distritos</option>
+  <option>Lima (Cercado)</option>
+  <option>Breña</option>
+  <option>San Miguel</option>
+  <option>La Victoria</option>
+</select>
+<p id="status">Cargando…</p>
+<ol id="list"></ol>
+<script>
+  const URL_BASE = "https://uymnoupslekumeymryco.supabase.co";
+  const KEY = "sb_publishable_ZdJPkIa-c01P_Ws6botO8w_F4iQiZMh";
+  const $ = id => document.getElementById(id);
+  let rows = [];
+
+  function el(tag, text, className) {
+    const e = document.createElement(tag);
+    e.textContent = text;
+    if (className) e.className = className;
+    return e;
+  }
+
+  async function get(path) {
+    const res = await fetch(URL_BASE + "/rest/v1/" + path, { headers: { apikey: KEY } });
+    if (!res.ok) throw new Error(res.status);
+    return res.json();
+  }
+
+  function draw() {
+    const d = $("district").value;
+    const shown = rows.filter(r => !d || r.district === d);
+    $("list").replaceChildren(...shown.map(r => {
+      const li = document.createElement("li");
+      let change = "";
+      if (r.previous !== null && r.previous !== r.price) {
+        change = (r.price > r.previous ? " ▲" : " ▼") + " antes S/ " + Number(r.previous).toFixed(2);
+      }
+      const map = el("a", "Ver en mapa");
+      map.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(r.address + ", " + r.district + ", Lima, Perú");
+      map.target = "_blank";
+      map.rel = "noopener";
+      li.append(el("span", "S/ " + Number(r.price).toFixed(2), "price"), el("span", change),
+        el("div", r.name.trim()), el("small", r.district + " · " + r.address), el("small", "Precio declarado: " + r.reported), map);
+      return li;
+    }));
+    $("status").textContent = shown.length + " grifos, del más barato al más caro (soles por galón).";
+  }
+
+  async function load() {
+    try {
+      const [prices, meta] = await Promise.all([get("fuel_prices?select=*&order=price"), get("fuel_meta?select=updated_at")]);
+      rows = prices;
+      $("updated").textContent = meta[0] ? "Última actualización: " + new Date(meta[0].updated_at).toLocaleString("es-PE") : "";
+      draw();
+    } catch (e) {
+      $("status").textContent = "No se pudieron cargar los precios.";
+    }
+  }
+
+  $("refresh").onclick = async () => {
+    $("refresh").disabled = true;
+    $("refresh").textContent = "Consultando Osinergmin…";
+    let message;
+    try {
+      const res = await fetch(URL_BASE + "/functions/v1/precios", { method: "POST", headers: { apikey: KEY } });
+      const data = await res.json();
+      message = data.message || "⚠️ " + (data.error || "No se pudo actualizar.");
+    } catch (e) {
+      message = "⚠️ No se pudo actualizar.";
+    }
+    await load();
+    $("status").textContent = message;
+    $("refresh").disabled = false;
+    $("refresh").textContent = "Actualizar precios";
+  };
+
+  $("district").onchange = draw;
+  load();
+</script>
+</body>
+</html>
